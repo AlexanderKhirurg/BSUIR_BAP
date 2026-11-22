@@ -1,0 +1,6 @@
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/lab6_address.dir
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/lab6_thread.dir
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/run_address.dir
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/run_thread.dir
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/edit_cache.dir
+/mnt/d/453504/BAP/LR6/build/CMakeFiles/rebuild_cache.dir

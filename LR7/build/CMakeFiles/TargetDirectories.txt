@@ -1,0 +1,6 @@
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/lab7_address.dir
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/lab7_thread.dir
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/run_address.dir
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/run_thread.dir
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/edit_cache.dir
+/mnt/d/453504/BAP/LR7/build/CMakeFiles/rebuild_cache.dir

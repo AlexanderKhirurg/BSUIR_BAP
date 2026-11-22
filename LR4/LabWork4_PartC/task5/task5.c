@@ -1,158 +1,257 @@
-#include "../common.h"
+#include <stdio.h>
+#include <stdlib.h>
 #include <time.h>
 
-#define MAX_SIZE 20
+#define MIN_DIM 1
+#define MAX_DIM 30
+#define MENU_RANDOM 1
+#define MENU_MANUAL 2
+#define MENU_EXIT 3
+#define BOMB_CHAR '*'
+#define EMPTY_CHAR '.'
+#define BOMB_CHANCE_PERCENT 25
 
-char **CreateField(int n, int m);
-void FreeField(char **f, int n);
-int ReadSize(const char *what);
-void ReadRow(char *row, int m);
-void out_field(const char *title, char **f, int n, int m);
-char **build_result(char **f, int n, int m);
-void solve(char **f, int n, int m);
-void user_num(void);
-void random_num(void);
+void ClearInput();
+int read_int_in_range(int min_val, int max_val);
+char read_cell_char();
+void print_line(int length);
+char** allocate_field(int rows, int cols);
+void free_field(char** field, int rows);
+void fill_field_random(char** field, int rows, int cols);
+void fill_field_manual(char** field, int rows, int cols);
+void process_minesweeper_field(char** field, int rows, int cols);
+void print_field(char** field, int rows, int cols, int is_result);
+void run_task(int mode);
+void menu();
 
 int main(void) {
-    srand((unsigned)time(NULL));
-
+    srand((unsigned int)time(NULL));
     printf("╭───────────────────────────────────────────────────────────────╮\n"
-           "|                          <Задание 5>                          |\n"
+           "|                    <Задание 5|Вариант 13>                     |\n"
            "|                  Выполнил: Шудрик Александр                   |\n"
-           "╰───────────────────────────────────────────────────────────────╯\n"
-           "\n"
+           "╰───────────────────────────────────────────────────────────────╯\n\n"
            "╭───────────────────────────────────────────────────────────────╮\n"
            "|                            <ЦЕЛЬ>                             |\n"
-           "|   Дополнить поле для игры в «сапёр» числами: для каждой       |\n"
-           "|   пустой клетки '.' указать количество соседних бомб '*'      |\n"
-           "╰───────────────────────────────────────────────────────────────╯\n"
-           "\n");
-
-    menu(random_num, user_num);
+           "|   На вход подаётся поле для игры в «сапёр» размером n*m       |\n"
+           "|   символов ('.' - пусто, '*' - бомба). Требуется дополнить    |\n"
+           "|   это же поле числами в соответствии с правилами игры.        |\n"
+           "╰───────────────────────────────────────────────────────────────╯\n\n");
+    menu();
     return 0;
 }
 
-char **CreateField(int n, int m) {
-    char **f = Alloc(n * sizeof(char *));
-    for (int i = 0; i < n; ++i) {
-        f[i] = Alloc((m + 1) * sizeof(char));
-        f[i][m] = '\0';
+void ClearInput() {
+    int ch = 0;
+    while ((ch = getchar()) != '\n' && ch != EOF) {
     }
-    return f;
 }
 
-void FreeField(char **f, int n) {
-    for (int i = 0; i < n; ++i) {
-        free(f[i]);
-    }
-    free(f);
-}
-
-int ReadSize(const char *what) {
-    char text[128];
-    snprintf(text, sizeof(text), "Введите %s (от 1 до %d)", what, MAX_SIZE);
-    PrintBox(text);
-    return (int)ReadNumber(1, MAX_SIZE);
-}
-
-void ReadRow(char *row, int m) {
-    char buf[256];
-    char text[128];
+int read_int_in_r3ange(int min_val, int max_val) {
+    int value = 0;
+    char next_char = 0;
     while (1) {
-        if (fgets(buf, sizeof(buf), stdin) == NULL) {
-            exit(1);
-        }
-        size_t len = strcspn(buf, "\n");
-        if (buf[len] == '\0') {
+        printf("╭────╮\n| ");
+        if (scanf("%d%c", &value, &next_char) != 2 || next_char != '\n') {
+            printf("╰────╯\n"
+                   "╭───────────────────────────╮\n"
+                   "| Ошибка: Некорректный ввод |\n"
+                   "╰───────────────────────────╯\n\n");
             ClearInput();
+        } else if (value < min_val || value > max_val) {
+            printf("╰────╯\n"
+                   "╭──────────────────────────────────────╮\n"
+                   "| Ошибка: Значение вне допустимых границ |\n"
+                   "╰──────────────────────────────────────╯\n\n");
+        } else {
+            printf("╰────╯\n");
+            return value;
         }
-        int ok = (len == (size_t)m);
-        for (size_t k = 0; ok && k < len; ++k) {
-            if (buf[k] != '.' && buf[k] != '*') {
-                ok = 0;
+    }
+}
+
+char read_cell_char() {
+    char ch = 0;
+    char next_char = 0;
+    while (1) {
+        if (scanf("%c%c", &ch, &next_char) != 2 || next_char != '\n' || (ch != EMPTY_CHAR && ch != BOMB_CHAR)) {
+            printf("╭─────────────────────────────────────────────╮\n"
+                   "| Ошибка: Введите ровно один символ '.' или '*'|\n"
+                   "╰─────────────────────────────────────────────╯\n\n");
+            if (next_char != '\n') {
+                ClearInput();
+            }
+        } else {
+            return ch;
+        }
+    }
+}
+
+void print_line(int length) {
+    for (int i = 0; i < length; ++i) {
+        printf("─");
+    }
+}
+
+char** allocate_field(int rows, int cols) {
+    char** field = (char**)malloc((size_t)rows * sizeof(char*));
+    if (field == NULL) {
+        return NULL;
+    }
+    for (int i = 0; i < rows; ++i) {
+        field[i] = (char*)malloc((size_t)cols * sizeof(char));
+        if (field[i] == NULL) {
+            for (int prev_i = 0; prev_i < i; ++prev_i) {
+                free(field[prev_i]);
+            }
+            free(field);
+            return NULL;
+        }
+    }
+    return field;
+}
+
+void free_field(char** field, int rows) {
+    if (field == NULL) {
+        return;
+    }
+    for (int i = 0; i < rows; ++i) {
+        free(field[i]);
+    }
+    free(field);
+}
+
+void fill_field_random(char** field, int rows, int cols) {
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < cols; ++j) {
+            if ((rand() % 100) < BOMB_CHANCE_PERCENT) {
+                field[i][j] = BOMB_CHAR;
+            } else {
+                field[i][j] = EMPTY_CHAR;
             }
         }
-        if (ok) {
-            memcpy(row, buf, m);
-            row[m] = '\0';
-            return;
-        }
-        snprintf(text, sizeof(text), "Ошибка: нужно ровно %d символов '.' или '*'", m);
-        PrintBox(text);
-        printf("\n");
     }
 }
 
-void out_field(const char *title, char **f, int n, int m) {
-    printf("\n");
-    PrintBox(title);
-    PrintLine("╭", 2 * m + 1, "╮");
-    for (int i = 0; i < n; ++i) {
-        printf("| ");
-        for (int j = 0; j < m; ++j) {
-            printf("%c ", f[i][j]);
+void fill_field_manual(char** field, int rows, int cols) {
+    printf("╭─────────────────────────────────────────────────────────╮\n"
+           "| Введите символы поля ('.' или '*') по одному в строке   |\n"
+           "╰─────────────────────────────────────────────────────────╯\n\n");
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < cols; ++j) {
+            printf("Клетка [%d][%d]: ", i, j);
+            field[i][j] = read_cell_char();
         }
-        printf("|\n");
     }
-    PrintLine("╰", 2 * m + 1, "╯");
-    printf("\n");
 }
 
-char **build_result(char **f, int n, int m) {
-    char **r = CreateField(n, m);
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < m; ++j) {
-            if (f[i][j] == '*') {
-                r[i][j] = '*';
+void process_minesweeper_field(char** field, int rows, int cols) {
+    for (int i = 0; i < rows; ++i) {
+        for (int j = 0; j < cols; ++j) {
+            if (field[i][j] == BOMB_CHAR) {
                 continue;
             }
-            int count = 0;
+            int mines_around = 0;
             for (int di = -1; di <= 1; ++di) {
                 for (int dj = -1; dj <= 1; ++dj) {
+                    if (di == 0 && dj == 0) {
+                        continue;
+                    }
                     int ni = i + di;
                     int nj = j + dj;
-                    if (ni >= 0 && ni < n && nj >= 0 && nj < m && f[ni][nj] == '*') {
-                        ++count;
+                    if (ni >= 0 && ni < rows && nj >= 0 && nj < cols) {
+                        if (field[ni][nj] == BOMB_CHAR) {
+                            ++mines_around;
+                        }
                     }
                 }
             }
-            r[i][j] = (count > 0) ? (char)('0' + count) : '.';
+            field[i][j] = (char)('0' + mines_around);
         }
     }
-    return r;
 }
 
-void solve(char **f, int n, int m) {
-    out_field("Исходное поле", f, n, m);
-    char **r = build_result(f, n, m);
-    out_field("Поле с числами", r, n, m);
-    FreeField(r, n);
-}
-
-void user_num(void) {
-    int n = ReadSize("количество строк n");
-    int m = ReadSize("количество столбцов m");
-    char **f = CreateField(n, m);
-
-    PrintBox("Введите поле построчно: '.' - пусто, '*' - бомба");
-    printf("\n");
-    for (int i = 0; i < n; ++i) {
-        ReadRow(f[i], m);
+void print_field(char** field, int rows, int cols, int is_result) {
+    int width = cols * 2 + 2;
+    if (width < 24) {
+        width = 24;
     }
-    solve(f, n, m);
-    FreeField(f, n);
+    printf("\n╭");
+    print_line(width);
+    printf("╮\n");
+    if (is_result) {
+        printf("| Итоговое поле Сапёра ");
+    } else {
+        printf("| Исходное поле Сапёра ");
+    }
+    for (int s = 0; s < width - 22; ++s) {
+        printf(" ");
+    }
+    printf("|\n├");
+    print_line(width);
+    printf("┤\n");
+    for (int i = 0; i < rows; ++i) {
+        printf("| ");
+        for (int j = 0; j < cols; ++j) {
+            printf("%c ", field[i][j]);
+        }
+        for (int s = 0; s < width - (cols * 2 + 1); ++s) {
+            printf(" ");
+        }
+        printf("|\n");
+    }
+    printf("╰");
+    print_line(width);
+    printf("╯\n");
 }
 
-void random_num(void) {
-    int n = ReadSize("количество строк n");
-    int m = ReadSize("количество столбцов m");
-    char **f = CreateField(n, m);
+void run_task(int mode) {
+    printf("╭────────────────────────────────────────────────╮\n"
+           "| Введите количество строк N (от %d до %2d)        |\n"
+           "╰────────────────────────────────────────────────╯\n\n", MIN_DIM, MAX_DIM);
+    int rows = read_int_in_range(MIN_DIM, MAX_DIM);
 
-    for (int i = 0; i < n; ++i) {
-        for (int j = 0; j < m; ++j) {
-            f[i][j] = (rand() % 100 < 20) ? '*' : '.';   // примерно 20% бомб
+    printf("╭────────────────────────────────────────────────╮\n"
+           "| Введите количество столбцов M (от %d до %2d)     |\n"
+           "╰────────────────────────────────────────────────╯\n\n", MIN_DIM, MAX_DIM);
+    int cols = read_int_in_range(MIN_DIM, MAX_DIM);
+
+    char** field = allocate_field(rows, cols);
+    if (field == NULL) {
+        printf("╭───────────────────────────────────╮\n"
+               "| Ошибка: Не удалось выделить память|\n"
+               "╰───────────────────────────────────╯\n\n");
+        return;
+    }
+
+    if (mode == MENU_RANDOM) {
+        fill_field_random(field, rows, cols);
+    } else {
+        fill_field_manual(field, rows, cols);
+    }
+
+    print_field(field, rows, cols, 0);
+    process_minesweeper_field(field, rows, cols);
+    print_field(field, rows, cols, 1);
+
+    free_field(field, rows);
+}
+
+void menu() {
+    while (1) {
+        printf("╭───────────────────────────────────────────────────────────────╮\n"
+               "|                            <МЕНЮ>                             |\n"
+               "|  1. Сгенерировать случайное поле                              |\n"
+               "|  2. Ввести поле вручную                                       |\n"
+               "|  3. Завершить программу                                       |\n"
+               "╰───────────────────────────────────────────────────────────────╯\n\n");
+        int choice = read_int_in_range(MENU_RANDOM, MENU_EXIT);
+        if (choice == MENU_RANDOM || choice == MENU_MANUAL) {
+            run_task(choice);
+        } else if (choice == MENU_EXIT) {
+            printf("╭───────────────────────────────────────────────────────────────────────╮\n"
+                   "|        Спасибо за использование программы. До скорых встреч!          |\n"
+                   "╰───────────────────────────────────────────────────────────────────────╯\n");
+            break;
         }
     }
-    solve(f, n, m);
-    FreeField(f, n);
 }
