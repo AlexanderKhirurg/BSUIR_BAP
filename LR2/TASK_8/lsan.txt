@@ -1,0 +1,2 @@
+ g++ -O1 -g -fsanitize=leak TASK_8.cpp -o app_lsan
+ ./app_lsan
